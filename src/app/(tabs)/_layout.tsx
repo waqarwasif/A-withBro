@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 import React from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../../ui/theme';
 import { TOUCH_TARGET_MIN } from '../../ui/tokens';
 
@@ -37,10 +37,7 @@ export default function TabsLayout() {
         listeners={{
           tabPress: (e) => {
             e.preventDefault();
-            Alert.alert(
-              'Camera (Milestone 2)',
-              'One-thumb board capture and auto-filing will be built in Milestone 2.',
-            );
+            router.push('/camera');
           },
         }}
         options={{
@@ -51,12 +48,7 @@ export default function TabsLayout() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Take lecture board photo"
-                onPress={() =>
-                  Alert.alert(
-                    'Camera (Milestone 2)',
-                    'One-thumb board capture and auto-filing will be built in Milestone 2.',
-                  )
-                }
+                onPress={() => router.push('/camera')}
                 style={({ pressed }) => [
                   styles.cameraButton,
                   {

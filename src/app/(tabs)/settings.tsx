@@ -87,6 +87,21 @@ export default function SettingsScreen() {
             { color: colors.muted, marginTop: SPACING.xl, marginBottom: SPACING.sm },
           ]}
         >
+          LIBRARY
+        </Text>
+        <CourseSpineRow
+          color={colors.danger}
+          title="Recently deleted"
+          subtitle="Photos kept for 30 days before permanent removal"
+          onPress={() => router.push('/recently-deleted')}
+        />
+
+        <Text
+          style={[
+            TYPE_SCALE.captionBold,
+            { color: colors.muted, marginTop: SPACING.xl, marginBottom: SPACING.sm },
+          ]}
+        >
           MILESTONE 1 DIAGNOSTICS
         </Text>
         <CourseSpineRow

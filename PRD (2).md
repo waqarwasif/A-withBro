@@ -32,7 +32,8 @@ These targets are starting points to check in the trial.
 As a student, I can add my courses so each has its own folder.
 - A course has a name (required, unique ignoring case), an optional code, an optional teacher and a colour.
 - I can rename, archive and delete a course.
-- Deleting a course asks for confirmation and offers to move its photos to Unsorted. That is the default choice.
+- Archived courses stay excluded from Today, auto-filing and overlap checks. If restoring (unarchiving) a course would create an overlapping slot, the app warns me.
+- Deleting a course asks for confirmation and offers to move its photos to Unsorted. That is the default choice; otherwise active photos move to Recently deleted (`course_id` cleared) and no photo row may still point to the deleted course.
 
 ### F2. Timetable
 As a student, I can enter my weekly class times once.
@@ -60,14 +61,14 @@ As a student, I can photograph the board quickly.
 - A course screen groups photos by lecture date, newest first, with an option for oldest first.
 - The viewer supports swipe, pinch zoom, rotate, move, share and delete.
 - I can select several photos to move or delete.
-- Deleted photos stay in Recently deleted for 30 days.
+- Deleted photos stay in Recently deleted for 30 days, and photos deleted more than 30 days ago are purged when the app starts.
 
 ### F6. Gallery import
 - I pick photos with the system photo picker, so the app never needs access to my whole gallery.
 - The app reads the capture time, then shows a preview of where each photo will go. I confirm before anything is saved.
 - Photos with no reliable capture time go to Unsorted. The import date is never used as the lecture date.
 - Originals are copied, not moved or deleted.
-- Importing the same file again is detected and skipped.
+- Importing the same file again is detected and skipped. If an imported photo matches one in Recently deleted, offer to restore it.
 
 ### F7. PDF export
 - I can export one lecture date, a date range or selected photos from a course.

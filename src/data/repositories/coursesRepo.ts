@@ -1,6 +1,8 @@
+import { findOverlappingSlot } from '../../domain/filing';
 import { Course } from '../../domain/types';
 import { generateUuid } from '../../domain/utils';
 import { SqlExecutor } from '../sqliteTypes';
+import { listSlots, listSlotsForCourse, SlotWithCourse } from './slotsRepo';
 
 interface CourseRow {
   id: string;
@@ -161,4 +163,30 @@ export async function deleteCourse(
 
     await db.runAsync('DELETE FROM courses WHERE id = ?', [courseId]);
   });
+}
+
+/**
+ * Checks if restoring (unarchiving) a course would cause any of its slots
+ * to overlap with slots of currently active courses.
+ */
+export async function findUnarchiveOverlapWarnings(
+  db: SqlExecutor,
+  courseId: string,
+): Promise<SlotWithCourse[]> {
+  const [courseSlots, activeSlots] = await Promise.all([
+    listSlotsForCourse(db, courseId),
+    listSlots(db, { activeCoursesOnly: true }),
+  ]);
+
+  const clashes: SlotWithCourse[] = [];
+  for (const slot of courseSlots) {
+    const clash = findOverlappingSlot(slot, activeSlots);
+    if (clash) {
+      const withCourse = activeSlots.find((s) => s.id === clash.id);
+      if (withCourse && !clashes.some((c) => c.id === withCourse.id)) {
+        clashes.push(withCourse);
+      }
+    }
+  }
+  return clashes;
 }

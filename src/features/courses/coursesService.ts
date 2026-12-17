@@ -5,10 +5,12 @@ import {
   CreateCourseInput,
   deleteCourse,
   DeleteCoursePhotoMode,
+  findUnarchiveOverlapWarnings,
   listCourses,
   updateCourse,
   UpdateCourseInput,
 } from '../../data/repositories/coursesRepo';
+import { SlotWithCourse } from '../../data/repositories/slotsRepo';
 import { getSetting, setSetting } from '../../data/repositories/settingsRepo';
 import { Course } from '../../domain/types';
 
@@ -39,6 +41,13 @@ export async function removeCourse(
   mode: DeleteCoursePhotoMode = 'move_to_unsorted',
 ): Promise<void> {
   return deleteCourse(createExpoSqlExecutor(db), id, mode);
+}
+
+export async function checkUnarchiveOverlaps(
+  db: SQLiteDatabase,
+  courseId: string,
+): Promise<SlotWithCourse[]> {
+  return findUnarchiveOverlapWarnings(createExpoSqlExecutor(db), courseId);
 }
 
 export async function isOnboardingCompleted(db: SQLiteDatabase): Promise<boolean> {

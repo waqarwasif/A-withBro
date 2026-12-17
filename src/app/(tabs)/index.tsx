@@ -17,11 +17,13 @@ import { Course, WEEKDAY_NAMES } from '../../domain/types';
 import { formatMinutes } from '../../domain/utils';
 import {
   addCourse,
+  checkUnarchiveOverlaps,
   editCourse,
   fetchCourses,
   isOnboardingCompleted,
   removeCourse,
 } from '../../features/courses/coursesService';
+import { fetchCourseCounts, fetchTodaySlotCounts } from '../../features/library/libraryService';
 import { fetchTodaySlots } from '../../features/timetable/timetableService';
 import { AppButton, CourseSpineRow, TextField } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
@@ -34,6 +36,9 @@ export default function CoursesHomeScreen() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [archivedCourses, setArchivedCourses] = useState<Course[]>([]);
   const [todaySlots, setTodaySlots] = useState<SlotWithCourse[]>([]);
+  const [courseCounts, setCourseCounts] = useState<Record<string, number>>({});
+  const [unsortedCount, setUnsortedCount] = useState(0);
+  const [todayCounts, setTodayCounts] = useState<Record<string, number>>({});
   const [showArchived, setShowArchived] = useState(false);
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -53,10 +58,18 @@ export default function CoursesHomeScreen() {
         return;
       }
     }
-    const all = await fetchCourses(db, true);
+    const [all, slotsToday, counts, todayPhotoCounts] = await Promise.all([
+      fetchCourses(db, true),
+      fetchTodaySlots(db),
+      fetchCourseCounts(db),
+      fetchTodaySlotCounts(db),
+    ]);
     setCourses(all.filter((c) => !c.archived));
     setArchivedCourses(all.filter((c) => c.archived));
-    setTodaySlots(await fetchTodaySlots(db));
+    setTodaySlots(slotsToday);
+    setCourseCounts(counts.byCourse);
+    setUnsortedCount(counts.unsorted);
+    setTodayCounts(todayPhotoCounts);
   }, [db]);
 
   useFocusEffect(
@@ -145,6 +158,30 @@ export default function CoursesHomeScreen() {
   };
 
   const handleToggleArchive = async (course: Course) => {
+    if (course.archived) {
+      const clashes = await checkUnarchiveOverlaps(db, course.id);
+      if (clashes.length > 0) {
+        const names = clashes
+          .map((s) => `${s.courseName} (${formatMinutes(s.startMin)}–${formatMinutes(s.endMin)})`)
+          .join(', ');
+        Alert.alert(
+          'Timetable overlap warning',
+          `Restoring "${course.name}" creates an overlapping slot with: ${names}. Restore anyway?`,
+          [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Restore anyway',
+              onPress: async () => {
+                await editCourse(db, course.id, { archived: false });
+                setModalVisible(false);
+                await loadData();
+              },
+            },
+          ],
+        );
+        return;
+      }
+    }
     await editCourse(db, course.id, { archived: !course.archived });
     setModalVisible(false);
     await loadData();
@@ -197,7 +234,10 @@ export default function CoursesHomeScreen() {
               color={slot.courseColor}
               title={slot.courseName}
               subtitle={`${formatMinutes(slot.startMin)} – ${formatMinutes(slot.endMin)}`}
-              onPress={() => router.push('/timetable')}
+              rightText={String(todayCounts[slot.courseId] ?? 0)}
+              onPress={() =>
+                router.push({ pathname: '/course/[id]', params: { id: slot.courseId } })
+              }
             />
           ))
         )}
@@ -233,8 +273,11 @@ export default function CoursesHomeScreen() {
               color={course.color}
               title={course.name}
               subtitle={[course.code, course.teacher].filter(Boolean).join(' · ') || null}
-              rightText="Edit"
-              onPress={() => openEditModal(course)}
+              rightText={String(courseCounts[course.id] ?? 0)}
+              onPress={() =>
+                router.push({ pathname: '/course/[id]', params: { id: course.id } })
+              }
+              onLongPress={() => openEditModal(course)}
             />
           ))
         )}
@@ -243,10 +286,8 @@ export default function CoursesHomeScreen() {
           color={colors.muted}
           title="Unsorted"
           subtitle="These didn't match a class time. Move them to a course."
-          rightText="M2"
-          onPress={() =>
-            Alert.alert('Unsorted (Milestone 2)', 'Photo browsing and moves arrive in Milestone 2.')
-          }
+          rightText={String(unsortedCount)}
+          onPress={() => router.push({ pathname: '/course/[id]', params: { id: 'unsorted' } })}
         />
 
         {archivedCourses.length > 0 ? (

@@ -2,12 +2,14 @@ import React from 'react';
 import {
   Pressable,
   PressableProps,
+  StyleProp,
   StyleSheet,
   Text,
   TextInput,
   TextInputProps,
   View,
   ViewProps,
+  ViewStyle,
 } from 'react-native';
 import { useTheme } from './theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from './tokens';
@@ -31,9 +33,10 @@ export function ScreenContainer({ style, children, ...rest }: ViewProps) {
   );
 }
 
-interface PrimaryButtonProps extends PressableProps {
+interface PrimaryButtonProps extends Omit<PressableProps, 'style'> {
   label: string;
   variant?: 'primary' | 'secondary' | 'danger';
+  style?: StyleProp<ViewStyle>;
 }
 
 export function AppButton({
@@ -66,7 +69,7 @@ export function AppButton({
           borderColor,
           opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
         },
-        typeof style === 'function' ? style({ pressed }) : style,
+        style,
       ]}
       {...rest}
     >

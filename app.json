@@ -40,7 +40,24 @@
             "backgroundColor": "#121018"
           }
         }
-      ]
+      ],
+      "expo-image",
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow A+withbro to take photos of lecture boards.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow A+withbro to import selected lecture board photos."
+        }
+      ],
+      "@react-native-google-signin/google-signin",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true

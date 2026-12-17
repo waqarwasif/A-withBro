@@ -9,13 +9,25 @@ import {
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { SQLiteProvider } from 'expo-sqlite';
+import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DATABASE_NAME, migrateDbIfNeeded } from '../data/db';
+import { runStartupMaintenance } from '../features/capture/captureService';
 import { ThemeProvider, useTheme } from '../ui/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function StartupMaintenanceRunner() {
+  const db = useSQLiteContext();
+  useEffect(() => {
+    runStartupMaintenance(db).catch((err) =>
+      console.warn('Startup maintenance failed:', err),
+    );
+  }, [db]);
+  return null;
+}
 
 function RootNavigator() {
   const { isDark, colors } = useTheme();
@@ -33,6 +45,10 @@ function RootNavigator() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="onboarding" options={{ title: 'Welcome to A+withbro', headerShown: false }} />
         <Stack.Screen name="timetable" options={{ title: 'Timetable' }} />
+        <Stack.Screen name="camera" options={{ title: 'Camera', headerShown: false }} />
+        <Stack.Screen name="course/[id]" options={{ title: 'Course' }} />
+        <Stack.Screen name="viewer/[id]" options={{ title: 'Photo', headerShown: false }} />
+        <Stack.Screen name="recently-deleted" options={{ title: 'Recently deleted' }} />
         <Stack.Screen name="capture-time-test" options={{ title: 'Capture-Time Test (M1)' }} />
       </Stack>
     </>
@@ -58,10 +74,13 @@ export default function RootLayout() {
   }
 
   return (
-    <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
-      <ThemeProvider>
-        <RootNavigator />
-      </ThemeProvider>
-    </SQLiteProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SQLiteProvider databaseName={DATABASE_NAME} onInit={migrateDbIfNeeded}>
+        <StartupMaintenanceRunner />
+        <ThemeProvider>
+          <RootNavigator />
+        </ThemeProvider>
+      </SQLiteProvider>
+    </GestureHandlerRootView>
   );
 }

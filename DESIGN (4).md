@@ -11,11 +11,11 @@ Companion file: PRD.md. Feature IDs (F1 to F8) refer to it.
 | State | SQLite is the source of truth; Zustand for temporary UI state |
 | Camera | expo-camera |
 | Gallery import | expo-image-picker (multi-select, EXIF on) |
-| Files and compression | expo-file-system, expo-image-manipulator |
+| Files and compression | expo-file-system (`File`, `Directory`, `Paths`), expo-image-manipulator (`ImageManipulator.manipulate`), expo-crypto |
 | PDF and sharing | expo-print, expo-sharing |
 | Backup | @react-native-google-signin/google-signin, Drive REST API v3 |
-| Background work | expo-background-task |
-| Lists and images | FlashList, expo-image |
+| Background work & network | expo-background-task, expo-task-manager, expo-network |
+| Lists and images | @shopify/flash-list (v2, no `estimatedItemSize`), expo-image |
 
 Use the latest stable Expo SDK and check its current documentation for each API before writing code. No backend server.
 
@@ -47,7 +47,7 @@ CREATE TABLE courses (
 CREATE TABLE slots (
   id TEXT PRIMARY KEY,
   course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
-  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6),
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 0 AND 6), -- 0 = Sunday .. 6 = Saturday (Date.getDay())
   start_min INTEGER NOT NULL, end_min INTEGER NOT NULL,
   CHECK (end_min > start_min)
 );
@@ -78,14 +78,14 @@ Enable foreign keys and use numbered migrations.
 
 ### Capture
 1. Camera returns a temporary file.
-2. Hash it, resize the long edge to at most 2560 px, save as JPEG at about 0.8 quality. Test that back-row writing stays readable and adjust.
-3. Move it to `documentDirectory/photos/<id>.jpg`.
+2. Hash it (`expo-crypto`), resize the long edge to at most 2560 px using `ImageManipulator.manipulate()`, save as JPEG at about 0.8 quality. Test that back-row writing stays readable and adjust.
+3. Move it to `Paths.document/photos/<id>.jpg` using `expo-file-system` (`File`, `Directory`, `Paths`).
 4. Insert the row. If the insert fails, delete the file.
 
-On startup, remove leftover temporary files and report rows with missing files.
+On startup, remove leftover temporary files, purge photos deleted more than 30 days ago, and report rows with missing files.
 
 ### Import
-Pick, read EXIF `DateTimeOriginal`, run the filing rule, preview, confirm, then save as above. Skip matching hashes. A missing or invalid time goes to Unsorted.
+Pick, read EXIF `DateTimeOriginal`, run the filing rule, preview, confirm, then save as above. Skip matching hashes for active photos; if a match is in Recently deleted, offer to restore it. A missing or invalid time goes to Unsorted.
 
 ### PDF
 Build HTML with one image per A4 page. Use downscaled base64 copies and process them one at a time. Test a 100-photo export on a low-memory phone. If it fails, split into parts.
