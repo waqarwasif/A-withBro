@@ -1,0 +1,118 @@
+import { router } from 'expo-router';
+import React from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { CourseSpineRow } from '../../ui/components';
+import { useTheme } from '../../ui/theme';
+import { RADIUS, SPACING, ThemeMode, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
+
+const THEME_OPTIONS: { label: string; value: ThemeMode }[] = [
+  { label: 'System', value: 'system' },
+  { label: 'Light', value: 'light' },
+  { label: 'Dark', value: 'dark' },
+];
+
+export default function SettingsScreen() {
+  const { colors, mode, setMode } = useTheme();
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: SPACING.screenMargin,
+          paddingTop: SPACING.lg,
+          paddingBottom: SPACING.xxl,
+        }}
+      >
+        <Text style={[TYPE_SCALE.title, { color: colors.text, marginBottom: SPACING.xl }]}>
+          Settings
+        </Text>
+
+        <Text style={[TYPE_SCALE.captionBold, { color: colors.muted, marginBottom: SPACING.sm }]}>
+          APPEARANCE
+        </Text>
+        <View style={[styles.themeRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {THEME_OPTIONS.map((opt) => {
+            const active = mode === opt.value;
+            return (
+              <Pressable
+                key={opt.value}
+                accessibilityRole="button"
+                accessibilityLabel={`Theme ${opt.label}`}
+                onPress={() => setMode(opt.value)}
+                style={[
+                  styles.themeOption,
+                  {
+                    backgroundColor: active ? colors.primary : 'transparent',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    TYPE_SCALE.captionBold,
+                    { color: active ? '#FFFFFF' : colors.text },
+                  ]}
+                >
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Text
+          style={[
+            TYPE_SCALE.captionBold,
+            { color: colors.muted, marginTop: SPACING.xl, marginBottom: SPACING.sm },
+          ]}
+        >
+          SCHEDULE & SETUP
+        </Text>
+        <CourseSpineRow
+          color={colors.primary}
+          title="Weekly Timetable"
+          subtitle="Add, edit, or remove class times"
+          onPress={() => router.push('/timetable')}
+        />
+        <CourseSpineRow
+          color={colors.primary}
+          title="Run Onboarding"
+          subtitle="Quickly add courses and timetable"
+          onPress={() => router.push('/onboarding')}
+        />
+
+        <Text
+          style={[
+            TYPE_SCALE.captionBold,
+            { color: colors.muted, marginTop: SPACING.xl, marginBottom: SPACING.sm },
+          ]}
+        >
+          MILESTONE 1 DIAGNOSTICS
+        </Text>
+        <CourseSpineRow
+          color={colors.accent}
+          title="Import Capture-Time Test"
+          subtitle="Verify EXIF DateTimeOriginal on this phone"
+          onPress={() => router.push('/capture-time-test')}
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  themeRow: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: RADIUS.thumbnail,
+    padding: 4,
+    gap: 4,
+  },
+  themeOption: {
+    flex: 1,
+    minHeight: TOUCH_TARGET_MIN,
+    borderRadius: RADIUS.thumbnail - 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
