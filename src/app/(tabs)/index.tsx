@@ -200,7 +200,21 @@ export default function CoursesHomeScreen() {
       >
         <View style={styles.headerRow}>
           <Text style={[TYPE_SCALE.title, { color: colors.text }]}>A+withbro</Text>
-          <View style={styles.headerActions}>
+          <View style={[styles.headerActions, { gap: SPACING.xs }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Import from gallery"
+              onPress={() => router.push('/import-preview')}
+              style={({ pressed }) => [
+                styles.headerBtn,
+                { backgroundColor: colors.chipBg, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <Ionicons name="images-outline" size={18} color={colors.primary} />
+              <Text style={[TYPE_SCALE.captionBold, { color: colors.primary, marginLeft: 6 }]}>
+                Import
+              </Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Open Timetable"

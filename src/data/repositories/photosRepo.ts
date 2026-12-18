@@ -97,6 +97,20 @@ export async function getPhotoById(db: SqlExecutor, id: string): Promise<Photo |
   return row ? mapPhotoRow(row) : null;
 }
 
+export async function findPhotosByHashes(
+  db: SqlExecutor,
+  hashes: readonly string[],
+): Promise<Photo[]> {
+  if (hashes.length === 0) return [];
+  const uniqueHashes = Array.from(new Set(hashes));
+  const placeholders = uniqueHashes.map(() => '?').join(',');
+  const rows = await db.getAllAsync<PhotoRow>(
+    `SELECT * FROM photos WHERE content_hash IN (${placeholders})`,
+    uniqueHashes,
+  );
+  return rows.map(mapPhotoRow);
+}
+
 export async function listPhotosByCourse(
   db: SqlExecutor,
   courseId: string | null,

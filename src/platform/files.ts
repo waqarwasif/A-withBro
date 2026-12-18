@@ -149,3 +149,36 @@ export function findMissingPhotoFiles(fileNames: readonly string[]): string[] {
   }
   return missing;
 }
+
+/**
+ * Downscales a saved photo and returns its base64 JPEG string for PDF export.
+ * Cleans up the temporary resized cache file immediately.
+ */
+export async function readPhotoAsDownscaledBase64(
+  fileName: string,
+  maxWidth: number = 1240,
+): Promise<string> {
+  const file = new File(getPhotosDirectory(), fileName);
+  const rendered = await ImageManipulator.manipulate(file.uri)
+    .resize({ width: maxWidth })
+    .renderAsync();
+  const saved = await rendered.saveAsync({
+    format: SaveFormat.JPEG,
+    compress: 0.72,
+    base64: true,
+  });
+
+  try {
+    const temp = new File(saved.uri);
+    if (temp.exists) {
+      temp.delete();
+    }
+  } catch {
+    // Best-effort temp cleanup
+  }
+
+  if (!saved.base64) {
+    throw new Error(`Could not encode ${fileName} for PDF export.`);
+  }
+  return saved.base64;
+}

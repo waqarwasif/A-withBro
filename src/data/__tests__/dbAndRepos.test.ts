@@ -9,6 +9,7 @@ import {
 } from '../repositories/coursesRepo';
 import {
   deletePhotosPermanently,
+  findPhotosByHashes,
   getPhotoCountsByCourse,
   getPhotoCountsForDate,
   insertPhoto,
@@ -307,5 +308,44 @@ describe('Real SQLite schema, migrations, and repositories', () => {
     const warnings = await findUnarchiveOverlapWarnings(db, c1.id);
     expect(warnings).toHaveLength(1);
     expect(warnings[0].courseName).toBe('Compilers');
+  });
+
+  test('findPhotosByHashes distinguishes active duplicates from Recently deleted matches', async () => {
+    const course = await createCourse(db, { name: 'Physics II', color: '#2563EB' });
+
+    await insertPhoto(db, {
+      id: 'p-act',
+      courseId: course.id,
+      fileName: 'a.jpg',
+      contentHash: 'hash-active',
+      capturedAt: 1000,
+      lectureDate: '2026-12-16',
+      source: 'import',
+      width: 100,
+      height: 100,
+      bytes: 100,
+    });
+    await insertPhoto(db, {
+      id: 'p-del',
+      courseId: course.id,
+      fileName: 'd.jpg',
+      contentHash: 'hash-deleted',
+      capturedAt: 2000,
+      lectureDate: '2026-12-15',
+      source: 'import',
+      width: 100,
+      height: 100,
+      bytes: 100,
+    });
+    await softDeletePhotos(db, ['p-del'], 5000);
+
+    const matches = await findPhotosByHashes(db, ['hash-active', 'hash-deleted', 'hash-new']);
+    const activeMatch = matches.find((m) => m.contentHash === 'hash-active');
+    const deletedMatch = matches.find((m) => m.contentHash === 'hash-deleted');
+    const newMatch = matches.find((m) => m.contentHash === 'hash-new');
+
+    expect(activeMatch?.deletedAt).toBeNull();
+    expect(deletedMatch?.deletedAt).toBe(5000);
+    expect(newMatch).toBeUndefined();
   });
 });

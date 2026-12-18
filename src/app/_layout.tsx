@@ -46,6 +46,7 @@ function RootNavigator() {
         <Stack.Screen name="onboarding" options={{ title: 'Welcome to A+withbro', headerShown: false }} />
         <Stack.Screen name="timetable" options={{ title: 'Timetable' }} />
         <Stack.Screen name="camera" options={{ title: 'Camera', headerShown: false }} />
+        <Stack.Screen name="import-preview" options={{ title: 'Import photos' }} />
         <Stack.Screen name="course/[id]" options={{ title: 'Course' }} />
         <Stack.Screen name="viewer/[id]" options={{ title: 'Photo', headerShown: false }} />
         <Stack.Screen name="recently-deleted" options={{ title: 'Recently deleted' }} />

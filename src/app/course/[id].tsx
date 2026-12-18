@@ -3,8 +3,9 @@ import { FlashList } from '@shopify/flash-list';
 import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Modal,
   Pressable,
@@ -13,15 +14,21 @@ import {
   Text,
   View,
 } from 'react-native';
+import { ExportFilter } from '../../domain/pdfExport';
 import { Course, Photo } from '../../domain/types';
 import { fetchCourses } from '../../features/courses/coursesService';
+import {
+  ExportCancelledError,
+  exportPhotosToPdfAndShare,
+  PdfExportProgress,
+} from '../../features/export/pdfExportService';
 import {
   fetchCoursePhotos,
   moveLibraryPhotos,
   softDeleteLibraryPhotos,
 } from '../../features/library/libraryService';
 import { getPhotoFileUri } from '../../platform/files';
-import { AppButton } from '../../ui/components';
+import { AppButton, TextField } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
 
@@ -43,6 +50,12 @@ export default function CourseScreen() {
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [moveModalOpen, setMoveModalOpen] = useState(false);
+
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [exportProgress, setExportProgress] = useState<PdfExportProgress | null>(null);
+  const exportAbortRef = useRef<AbortController | null>(null);
 
   const selectionMode = selectedIds.size > 0;
 
@@ -134,7 +147,37 @@ export default function CourseScreen() {
     );
   };
 
+  const availableDates = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of photos) {
+      if (p.lectureDate) set.add(p.lectureDate);
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [photos]);
+
   const title = isUnsorted ? 'Unsorted' : course?.name ?? 'Course';
+
+  const runPdfExport = async (filter: ExportFilter) => {
+    setExportModalOpen(false);
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+    setExportProgress({ current: 0, total: photos.length, partIndex: 1, totalParts: 1 });
+
+    try {
+      await exportPhotosToPdfAndShare(photos, title, filter, {
+        signal: controller.signal,
+        onProgress: setExportProgress,
+      });
+      setSelectedIds(new Set());
+    } catch (err) {
+      if (!(err instanceof ExportCancelledError)) {
+        Alert.alert('Export failed', err instanceof Error ? err.message : 'Could not export PDF.');
+      }
+    } finally {
+      exportAbortRef.current = null;
+      setExportProgress(null);
+    }
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -142,16 +185,34 @@ export default function CourseScreen() {
         options={{
           title,
           headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Toggle sort order"
-              onPress={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
-              style={{ minHeight: TOUCH_TARGET_MIN, justifyContent: 'center', paddingHorizontal: 8 }}
-            >
-              <Text style={[TYPE_SCALE.captionBold, { color: colors.primary }]}>
-                {sortOrder === 'desc' ? 'Newest first' : 'Oldest first'}
-              </Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+              {photos.length > 0 ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Export PDF"
+                  onPress={() => {
+                    if (availableDates.length > 0) {
+                      setFromDate(availableDates[availableDates.length - 1]);
+                      setToDate(availableDates[0]);
+                    }
+                    setExportModalOpen(true);
+                  }}
+                  style={{ minHeight: TOUCH_TARGET_MIN, justifyContent: 'center', paddingHorizontal: 8 }}
+                >
+                  <Text style={[TYPE_SCALE.captionBold, { color: colors.primary }]}>PDF</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Toggle sort order"
+                onPress={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+                style={{ minHeight: TOUCH_TARGET_MIN, justifyContent: 'center', paddingHorizontal: 8 }}
+              >
+                <Text style={[TYPE_SCALE.captionBold, { color: colors.primary }]}>
+                  {sortOrder === 'desc' ? 'Newest' : 'Oldest'}
+                </Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -254,7 +315,12 @@ export default function CourseScreen() {
           <Text style={[TYPE_SCALE.bodyBold, { color: colors.text }]}>
             {selectedIds.size} selected
           </Text>
-          <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+          <View style={{ flexDirection: 'row', gap: SPACING.xs }}>
+            <AppButton
+              label="PDF"
+              variant="secondary"
+              onPress={() => runPdfExport({ type: 'selected', ids: Array.from(selectedIds) })}
+            />
             <AppButton label="Move" variant="secondary" onPress={() => setMoveModalOpen(true)} />
             <AppButton label="Delete" variant="danger" onPress={handleBulkDelete} />
             <AppButton label="Cancel" variant="secondary" onPress={() => setSelectedIds(new Set())} />
@@ -296,6 +362,104 @@ export default function CourseScreen() {
               variant="secondary"
               style={{ marginTop: SPACING.md }}
               onPress={() => setMoveModalOpen(false)}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={exportModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setExportModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+            <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
+              Export PDF (oldest first)
+            </Text>
+            <AppButton
+              label={`Export all (${photos.length} photos)`}
+              onPress={() => runPdfExport({ type: 'all' })}
+            />
+
+            {availableDates.length > 0 ? (
+              <>
+                <Text
+                  style={[
+                    TYPE_SCALE.captionBold,
+                    { color: colors.muted, marginTop: SPACING.lg, marginBottom: SPACING.xs },
+                  ]}
+                >
+                  ONE LECTURE DATE
+                </Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View style={{ flexDirection: 'row', gap: SPACING.xs }}>
+                    {availableDates.map((d) => (
+                      <AppButton
+                        key={d}
+                        label={d}
+                        variant="secondary"
+                        onPress={() => runPdfExport({ type: 'single_date', date: d })}
+                      />
+                    ))}
+                  </View>
+                </ScrollView>
+
+                <Text
+                  style={[
+                    TYPE_SCALE.captionBold,
+                    { color: colors.muted, marginTop: SPACING.lg, marginBottom: SPACING.xs },
+                  ]}
+                >
+                  DATE RANGE (YYYY-MM-DD)
+                </Text>
+                <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <TextField label="From" value={fromDate} onChangeText={setFromDate} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <TextField label="To" value={toDate} onChangeText={setToDate} />
+                  </View>
+                </View>
+                <AppButton
+                  label="Export date range"
+                  variant="secondary"
+                  onPress={() => runPdfExport({ type: 'date_range', fromDate, toDate })}
+                />
+              </>
+            ) : null}
+
+            <AppButton
+              label="Cancel"
+              variant="secondary"
+              style={{ marginTop: SPACING.md }}
+              onPress={() => setExportModalOpen(false)}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={exportProgress !== null} transparent animationType="fade">
+        <View style={styles.progressBackdrop}>
+          <View style={[styles.progressCard, { backgroundColor: colors.surface }]}>
+            <ActivityIndicator color={colors.primary} size="large" />
+            <Text style={[TYPE_SCALE.heading, { color: colors.text, marginTop: SPACING.md }]}>
+              Building PDF…
+            </Text>
+            {exportProgress ? (
+              <Text style={[TYPE_SCALE.body, { color: colors.muted, marginTop: SPACING.xs }]}>
+                Photo {exportProgress.current} of {exportProgress.total}
+                {exportProgress.totalParts > 1
+                  ? ` (Part ${exportProgress.partIndex}/${exportProgress.totalParts})`
+                  : ''}
+              </Text>
+            ) : null}
+            <AppButton
+              label="Cancel export"
+              variant="danger"
+              style={{ marginTop: SPACING.lg, width: '100%' }}
+              onPress={() => exportAbortRef.current?.abort()}
             />
           </View>
         </View>
@@ -373,5 +537,18 @@ const styles = StyleSheet.create({
     height: 10,
     borderRadius: 5,
     marginRight: SPACING.sm,
+  },
+  progressBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: SPACING.screenMargin,
+  },
+  progressCard: {
+    width: '100%',
+    borderRadius: RADIUS.sheet,
+    padding: SPACING.xl,
+    alignItems: 'center',
   },
 });
