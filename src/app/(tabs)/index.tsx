@@ -369,6 +369,7 @@ export default function CoursesHomeScreen() {
                   key={hex}
                   accessibilityRole="button"
                   accessibilityLabel={`Select colour ${hex}`}
+                  accessibilityState={{ selected: selectedColor === hex }}
                   onPress={() => setSelectedColor(hex)}
                   style={[
                     styles.swatch,
@@ -464,9 +465,9 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   swatch: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 3,
   },
 });

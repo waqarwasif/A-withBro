@@ -5,6 +5,7 @@ import * as Sharing from 'expo-sharing';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   Dimensions,
@@ -24,22 +25,33 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Course, Photo } from '../../domain/types';
+import { formatLocalDateYYYYMMDD, isValidYYYYMMDD } from '../../domain/utils';
 import { fetchCourses } from '../../features/courses/coursesService';
 import {
   fetchCoursePhotos,
   fetchPhotoById,
+  isUnknownDateEditEnabled,
   moveLibraryPhotos,
   rotatePhotoInLibrary,
+  setPhotoLectureDate,
   softDeleteLibraryPhotos,
 } from '../../features/library/libraryService';
 import { getPhotoFileUri } from '../../platform/files';
-import { AppButton } from '../../ui/components';
+import { AppButton, TextField } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-function ZoomablePhotoPage({ photo, cacheBuster }: { photo: Photo; cacheBuster: number }) {
+function ZoomablePhotoPage({
+  photo,
+  cacheBuster,
+  reduceMotion,
+}: {
+  photo: Photo;
+  cacheBuster: number;
+  reduceMotion: boolean;
+}) {
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
   const translateX = useSharedValue(0);
@@ -47,16 +59,18 @@ function ZoomablePhotoPage({ photo, cacheBuster }: { photo: Photo; cacheBuster: 
   const savedX = useSharedValue(0);
   const savedY = useSharedValue(0);
 
+  const timingDur = reduceMotion ? 0 : 200;
+
   const pinch = Gesture.Pinch()
     .onUpdate((e) => {
       scale.value = Math.max(1, Math.min(4, savedScale.value * e.scale));
     })
     .onEnd(() => {
       if (scale.value <= 1.02) {
-        scale.value = withTiming(1);
+        scale.value = withTiming(1, { duration: timingDur });
         savedScale.value = 1;
-        translateX.value = withTiming(0);
-        translateY.value = withTiming(0);
+        translateX.value = withTiming(0, { duration: timingDur });
+        translateY.value = withTiming(0, { duration: timingDur });
         savedX.value = 0;
         savedY.value = 0;
       } else {
@@ -82,14 +96,14 @@ function ZoomablePhotoPage({ photo, cacheBuster }: { photo: Photo; cacheBuster: 
     .numberOfTaps(2)
     .onEnd(() => {
       if (scale.value > 1) {
-        scale.value = withTiming(1);
+        scale.value = withTiming(1, { duration: timingDur });
         savedScale.value = 1;
-        translateX.value = withTiming(0);
-        translateY.value = withTiming(0);
+        translateX.value = withTiming(0, { duration: timingDur });
+        translateY.value = withTiming(0, { duration: timingDur });
         savedX.value = 0;
         savedY.value = 0;
       } else {
-        scale.value = withTiming(2.2);
+        scale.value = withTiming(2.2, { duration: timingDur });
         savedScale.value = 2.2;
       }
     });
@@ -134,6 +148,16 @@ export default function ViewerScreen() {
   const [busy, setBusy] = useState(false);
   const [moveModalOpen, setMoveModalOpen] = useState(false);
   const [cacheBuster, setCacheBuster] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [allowUnknownDateEdit, setAllowUnknownDateEdit] = useState(false);
+  const [dateModalOpen, setDateModalOpen] = useState(false);
+  const [dateText, setDateText] = useState(formatLocalDateYYYYMMDD(new Date()));
+  const [dateError, setDateError] = useState<string | null>(null);
+
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setReduceMotion).catch(() => {});
+    isUnknownDateEditEnabled(db).then(setAllowUnknownDateEdit).catch(() => {});
+  }, [db]);
 
   const loadPhotos = useCallback(async () => {
     try {
@@ -234,6 +258,21 @@ export default function ViewerScreen() {
     );
   };
 
+  const handleSaveDate = async () => {
+    if (!currentPhoto) return;
+    const trimmed = dateText.trim();
+    if (!isValidYYYYMMDD(trimmed)) {
+      setDateError('Use YYYY-MM-DD format (e.g. 2026-12-18).');
+      return;
+    }
+    await setPhotoLectureDate(db, currentPhoto.id, trimmed);
+    setPhotos((prev) =>
+      prev.map((p) => (p.id === currentPhoto.id ? { ...p, lectureDate: trimmed } : p)),
+    );
+    setDateModalOpen(false);
+    setDateError(null);
+  };
+
   if (loading) {
     return (
       <View style={[styles.centered, { backgroundColor: '#000' }]}>
@@ -293,7 +332,9 @@ export default function ViewerScreen() {
           }
         }}
         showsHorizontalScrollIndicator={false}
-        renderItem={({ item }) => <ZoomablePhotoPage photo={item} cacheBuster={cacheBuster} />}
+        renderItem={({ item }) => (
+          <ZoomablePhotoPage photo={item} cacheBuster={cacheBuster} reduceMotion={reduceMotion} />
+        )}
       />
 
       <View style={styles.bottomBar}>
@@ -326,6 +367,22 @@ export default function ViewerScreen() {
           <Ionicons name="share-outline" size={22} color="#FFFFFF" />
           <Text style={[TYPE_SCALE.caption, { color: '#FFFFFF', marginTop: 2 }]}>Share</Text>
         </Pressable>
+
+        {allowUnknownDateEdit && currentPhoto.lectureDate === null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Set lecture date"
+            onPress={() => {
+              setDateText(formatLocalDateYYYYMMDD(new Date()));
+              setDateError(null);
+              setDateModalOpen(true);
+            }}
+            style={styles.actionBtn}
+          >
+            <Ionicons name="calendar-outline" size={22} color="#FFFFFF" />
+            <Text style={[TYPE_SCALE.caption, { color: '#FFFFFF', marginTop: 2 }]}>Set date</Text>
+          </Pressable>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"
@@ -373,6 +430,36 @@ export default function ViewerScreen() {
               style={{ marginTop: SPACING.md }}
               onPress={() => setMoveModalOpen(false)}
             />
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={dateModalOpen}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setDateModalOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+            <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
+              Set lecture date
+            </Text>
+            <TextField
+              label="Lecture date (YYYY-MM-DD)"
+              value={dateText}
+              onChangeText={setDateText}
+              placeholder="2026-12-18"
+              error={dateError}
+            />
+            <View style={{ gap: SPACING.sm }}>
+              <AppButton label="Save date" onPress={handleSaveDate} />
+              <AppButton
+                label="Cancel"
+                variant="secondary"
+                onPress={() => setDateModalOpen(false)}
+              />
+            </View>
           </View>
         </View>
       </Modal>

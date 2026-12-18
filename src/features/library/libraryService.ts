@@ -15,7 +15,9 @@ import {
   restorePhotos,
   softDeletePhotos,
   updatePhotoDimensions,
+  updatePhotoLectureDate,
 } from '../../data/repositories/photosRepo';
+import { getSetting, setSetting } from '../../data/repositories/settingsRepo';
 import { Photo } from '../../domain/types';
 import { formatLocalDateYYYYMMDD } from '../../domain/utils';
 import { deletePhotoFile, rotateSavedPhoto } from '../../platform/files';
@@ -105,4 +107,26 @@ export async function rotatePhotoInLibrary(
     height: updated.height,
     bytes: updated.bytes,
   };
+}
+
+const UNKNOWN_DATE_EDIT_KEY = 'allow_edit_unknown_date';
+
+export async function isUnknownDateEditEnabled(db: SQLiteDatabase): Promise<boolean> {
+  const val = await getSetting(createExpoSqlExecutor(db), UNKNOWN_DATE_EDIT_KEY);
+  return val === '1';
+}
+
+export async function setUnknownDateEditEnabled(
+  db: SQLiteDatabase,
+  enabled: boolean,
+): Promise<void> {
+  await setSetting(createExpoSqlExecutor(db), UNKNOWN_DATE_EDIT_KEY, enabled ? '1' : '0');
+}
+
+export async function setPhotoLectureDate(
+  db: SQLiteDatabase,
+  photoId: string,
+  lectureDate: string,
+): Promise<void> {
+  await updatePhotoLectureDate(createExpoSqlExecutor(db), photoId, lectureDate);
 }

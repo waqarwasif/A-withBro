@@ -1,10 +1,16 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { createExpoSqlExecutor } from '../../data/db';
+import { formatBytes } from '../../domain/utils';
 import { BackupStatus, getBackupStatus } from '../../features/backup/backupService';
+import {
+  isUnknownDateEditEnabled,
+  setUnknownDateEditEnabled,
+} from '../../features/library/libraryService';
+import { getPhotosStorageStats, StorageStats } from '../../platform/files';
 import { CourseSpineRow } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACING, ThemeMode, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
@@ -19,12 +25,28 @@ export default function SettingsScreen() {
   const db = useSQLiteContext();
   const { colors, mode, setMode } = useTheme();
   const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
+  const [storageStats, setStorageStats] = useState<StorageStats | null>(null);
+  const [allowUnknownDateEdit, setAllowUnknownDateEdit] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
-      getBackupStatus(createExpoSqlExecutor(db)).then(setBackupStatus).catch(console.error);
+      Promise.all([
+        getBackupStatus(createExpoSqlExecutor(db)),
+        isUnknownDateEditEnabled(db),
+      ])
+        .then(([bStatus, unknownDateFlag]) => {
+          setBackupStatus(bStatus);
+          setAllowUnknownDateEdit(unknownDateFlag);
+          setStorageStats(getPhotosStorageStats());
+        })
+        .catch(console.error);
     }, [db]),
   );
+
+  const handleToggleUnknownDate = async (val: boolean) => {
+    setAllowUnknownDateEdit(val);
+    await setUnknownDateEditEnabled(db, val);
+  };
 
   const backupSubtitle = !backupStatus?.enabled
     ? 'Off'
@@ -123,6 +145,48 @@ export default function SettingsScreen() {
           onPress={() => router.push('/recently-deleted')}
         />
 
+        <View
+          style={[
+            styles.infoCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <Text style={[TYPE_SCALE.bodyBold, { color: colors.text }]}>Storage used</Text>
+          <Text style={[TYPE_SCALE.caption, { color: colors.muted, marginTop: 4 }]}>
+            {storageStats
+              ? `${storageStats.fileCount} photo file(s) · ${formatBytes(storageStats.totalBytes)}${
+                  storageStats.freeBytes !== null
+                    ? ` · ${formatBytes(storageStats.freeBytes)} free on phone`
+                    : ''
+                }`
+              : 'Calculating…'}
+          </Text>
+        </View>
+
+        <View
+          style={[
+            styles.infoCard,
+            styles.switchRow,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View style={{ flex: 1, paddingRight: SPACING.md }}>
+            <Text style={[TYPE_SCALE.bodyBold, { color: colors.text }]}>
+              Set date for unknown-date photos
+            </Text>
+            <Text style={[TYPE_SCALE.caption, { color: colors.muted }]}>
+              Shows a Set date button in the viewer for photos without a lecture date.
+            </Text>
+          </View>
+          <Switch
+            accessibilityRole="switch"
+            accessibilityLabel="Allow setting lecture date for unknown-date photos"
+            value={allowUnknownDateEdit}
+            onValueChange={handleToggleUnknownDate}
+            trackColor={{ true: colors.primary }}
+          />
+        </View>
+
         <Text
           style={[
             TYPE_SCALE.captionBold,
@@ -156,5 +220,17 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.thumbnail - 2,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  infoCard: {
+    borderWidth: 1,
+    borderRadius: RADIUS.thumbnail,
+    padding: SPACING.md,
+    marginBottom: SPACING.sm,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: TOUCH_TARGET_MIN,
   },
 });

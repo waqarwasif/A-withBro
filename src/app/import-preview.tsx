@@ -311,7 +311,7 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.thumbnail,
   },
   destBtn: {
-    minHeight: 40,
+    minHeight: TOUCH_TARGET_MIN,
     marginTop: SPACING.xs,
     borderRadius: RADIUS.thumbnail,
     paddingHorizontal: SPACING.sm,
@@ -319,8 +319,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   smallPill: {
-    minHeight: 36,
-    paddingHorizontal: SPACING.sm,
+    minHeight: TOUCH_TARGET_MIN,
+    paddingHorizontal: SPACING.md,
     borderRadius: RADIUS.pill,
     justifyContent: 'center',
   },

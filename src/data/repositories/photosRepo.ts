@@ -215,6 +215,18 @@ export async function updatePhotoDimensions(
   );
 }
 
+export async function updatePhotoLectureDate(
+  db: SqlExecutor,
+  id: string,
+  lectureDate: string,
+  nowMs: number = Date.now(),
+): Promise<void> {
+  await db.runAsync(
+    `UPDATE photos SET lecture_date = ?, updated_at = ? WHERE id = ?`,
+    [lectureDate, nowMs, id],
+  );
+}
+
 export async function softDeletePhotos(
   db: SqlExecutor,
   photoIds: readonly string[],

@@ -19,6 +19,7 @@ import {
   purgeExpiredDeletedPhotos,
   restorePhotos,
   softDeletePhotos,
+  updatePhotoLectureDate,
 } from '../repositories/photosRepo';
 import { listSlots, saveSlot, SlotOverlapError } from '../repositories/slotsRepo';
 import { SqlExecutor } from '../sqliteTypes';
@@ -347,5 +348,25 @@ describe('Real SQLite schema, migrations, and repositories', () => {
     expect(activeMatch?.deletedAt).toBeNull();
     expect(deletedMatch?.deletedAt).toBe(5000);
     expect(newMatch).toBeUndefined();
+  });
+
+  test('updatePhotoLectureDate sets lecture_date on an unknown-date photo', async () => {
+    const course = await createCourse(db, { name: 'History', color: '#7C3AED' });
+    await insertPhoto(db, {
+      id: 'p-nodate',
+      courseId: course.id,
+      fileName: 'nd.jpg',
+      contentHash: 'h-nd',
+      capturedAt: null,
+      lectureDate: null,
+      source: 'import',
+      width: 800,
+      height: 600,
+      bytes: 12000,
+    });
+
+    await updatePhotoLectureDate(db, 'p-nodate', '2026-12-18', 9000);
+    const list = await listPhotosByCourse(db, course.id);
+    expect(list[0].lectureDate).toBe('2026-12-18');
   });
 });

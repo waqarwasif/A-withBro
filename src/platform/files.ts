@@ -5,6 +5,57 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 const PHOTOS_DIR_NAME = 'photos';
 const MAX_LONG_EDGE_PX = 2560;
 const JPEG_QUALITY = 0.8;
+const MIN_FREE_BYTES_FOR_PHOTO = 5 * 1024 * 1024; // 5 MB safety buffer
+
+export class StorageFullError extends Error {
+  constructor() {
+    super('Not enough storage space on this phone to save the photo. Free up space and try again.');
+    this.name = 'StorageFullError';
+  }
+}
+
+function isLowStorageError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message.toLowerCase() : String(err).toLowerCase();
+  return msg.includes('enospc') || msg.includes('no space') || msg.includes('disk full');
+}
+
+function assertEnoughStorageSpace(): void {
+  try {
+    const free = Paths.availableDiskSpace;
+    if (typeof free === 'number' && free >= 0 && free < MIN_FREE_BYTES_FOR_PHOTO) {
+      throw new StorageFullError();
+    }
+  } catch (err) {
+    if (err instanceof StorageFullError) throw err;
+  }
+}
+
+export interface StorageStats {
+  totalBytes: number;
+  fileCount: number;
+  freeBytes: number | null;
+}
+
+export function getPhotosStorageStats(): StorageStats {
+  const dir = getPhotosDirectory();
+  let totalBytes = 0;
+  let fileCount = 0;
+  for (const entry of dir.list()) {
+    if (entry instanceof File) {
+      fileCount += 1;
+      totalBytes += entry.size ?? 0;
+    }
+  }
+  let freeBytes: number | null = null;
+  try {
+    if (typeof Paths.availableDiskSpace === 'number') {
+      freeBytes = Paths.availableDiskSpace;
+    }
+  } catch {
+    freeBytes = null;
+  }
+  return { totalBytes, fileCount, freeBytes };
+}
 
 export interface SavedPhotoFile {
   fileName: string;
@@ -44,45 +95,64 @@ export async function processAndSaveBoardPhoto(
   sourceWidth?: number,
   sourceHeight?: number,
 ): Promise<SavedPhotoFile> {
+  assertEnoughStorageSpace();
   const contentHash = await hashFileBytes(sourceUri);
 
-  let context = ImageManipulator.manipulate(sourceUri);
-  let targetRef = await context.renderAsync();
+  let tempUriToClean: string | null = null;
+  try {
+    let context = ImageManipulator.manipulate(sourceUri);
+    let targetRef = await context.renderAsync();
 
-  const w = sourceWidth ?? targetRef.width;
-  const h = sourceHeight ?? targetRef.height;
+    const w = sourceWidth ?? targetRef.width;
+    const h = sourceHeight ?? targetRef.height;
 
-  if (Math.max(w, h) > MAX_LONG_EDGE_PX) {
-    context = ImageManipulator.manipulate(sourceUri);
-    if (w >= h) {
-      context.resize({ width: MAX_LONG_EDGE_PX });
-    } else {
-      context.resize({ height: MAX_LONG_EDGE_PX });
+    if (Math.max(w, h) > MAX_LONG_EDGE_PX) {
+      context = ImageManipulator.manipulate(sourceUri);
+      if (w >= h) {
+        context.resize({ width: MAX_LONG_EDGE_PX });
+      } else {
+        context.resize({ height: MAX_LONG_EDGE_PX });
+      }
+      targetRef = await context.renderAsync();
     }
-    targetRef = await context.renderAsync();
+
+    const saved = await targetRef.saveAsync({
+      format: SaveFormat.JPEG,
+      compress: JPEG_QUALITY,
+    });
+    tempUriToClean = saved.uri;
+
+    const fileName = `${photoId}.jpg`;
+    const destFile = new File(getPhotosDirectory(), fileName);
+    const tempFile = new File(saved.uri);
+
+    if (destFile.exists) {
+      destFile.delete();
+    }
+    tempFile.move(destFile);
+    tempUriToClean = null;
+
+    return {
+      fileName,
+      contentHash,
+      width: saved.width,
+      height: saved.height,
+      bytes: destFile.size ?? null,
+    };
+  } catch (err) {
+    if (tempUriToClean) {
+      try {
+        const leftover = new File(tempUriToClean);
+        if (leftover.exists) leftover.delete();
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+    if (err instanceof StorageFullError || isLowStorageError(err)) {
+      throw new StorageFullError();
+    }
+    throw err;
   }
-
-  const saved = await targetRef.saveAsync({
-    format: SaveFormat.JPEG,
-    compress: JPEG_QUALITY,
-  });
-
-  const fileName = `${photoId}.jpg`;
-  const destFile = new File(getPhotosDirectory(), fileName);
-  const tempFile = new File(saved.uri);
-
-  if (destFile.exists) {
-    destFile.delete();
-  }
-  tempFile.move(destFile);
-
-  return {
-    fileName,
-    contentHash,
-    width: saved.width,
-    height: saved.height,
-    bytes: destFile.size ?? null,
-  };
 }
 
 export async function rotateSavedPhoto(
