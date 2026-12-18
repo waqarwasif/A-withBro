@@ -1,6 +1,10 @@
 import { SQLiteDatabase } from 'expo-sqlite';
 import { createExpoSqlExecutor } from '../../data/db';
 import {
+  enqueueDriveDeletes,
+  listDriveFileIdsByPhotoIds,
+} from '../../data/repositories/backupRepo';
+import {
   deletePhotosPermanently,
   getPhotoById,
   getPhotoCountsByCourse,
@@ -67,7 +71,12 @@ export async function permanentlyDeleteLibraryPhotos(
   db: SQLiteDatabase,
   photoIds: readonly string[],
 ): Promise<void> {
-  const fileNames = await deletePhotosPermanently(createExpoSqlExecutor(db), photoIds);
+  const executor = createExpoSqlExecutor(db);
+  const driveIds = await listDriveFileIdsByPhotoIds(executor, photoIds);
+  if (driveIds.length > 0) {
+    await enqueueDriveDeletes(executor, driveIds);
+  }
+  const fileNames = await deletePhotosPermanently(executor, photoIds);
   for (const fileName of fileNames) {
     deletePhotoFile(fileName);
   }

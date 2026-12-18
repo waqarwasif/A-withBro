@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DATABASE_NAME, migrateDbIfNeeded } from '../data/db';
+import '../features/backup/backgroundTask';
 import { runStartupMaintenance } from '../features/capture/captureService';
 import { ThemeProvider, useTheme } from '../ui/theme';
 
@@ -50,6 +51,7 @@ function RootNavigator() {
         <Stack.Screen name="course/[id]" options={{ title: 'Course' }} />
         <Stack.Screen name="viewer/[id]" options={{ title: 'Photo', headerShown: false }} />
         <Stack.Screen name="recently-deleted" options={{ title: 'Recently deleted' }} />
+        <Stack.Screen name="backup" options={{ title: 'Google Drive Backup' }} />
         <Stack.Screen name="capture-time-test" options={{ title: 'Capture-Time Test (M1)' }} />
       </Stack>
     </>

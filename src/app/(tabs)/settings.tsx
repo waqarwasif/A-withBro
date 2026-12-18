@@ -1,7 +1,10 @@
-import { router } from 'expo-router';
-import React from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { createExpoSqlExecutor } from '../../data/db';
+import { BackupStatus, getBackupStatus } from '../../features/backup/backupService';
 import { CourseSpineRow } from '../../ui/components';
 import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACING, ThemeMode, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
@@ -13,7 +16,25 @@ const THEME_OPTIONS: { label: string; value: ThemeMode }[] = [
 ];
 
 export default function SettingsScreen() {
+  const db = useSQLiteContext();
   const { colors, mode, setMode } = useTheme();
+  const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      getBackupStatus(createExpoSqlExecutor(db)).then(setBackupStatus).catch(console.error);
+    }, [db]),
+  );
+
+  const backupSubtitle = !backupStatus?.enabled
+    ? 'Off'
+    : backupStatus.lastError
+      ? backupStatus.lastError
+      : `${backupStatus.pendingCount} waiting · ${
+          backupStatus.lastBackupAt
+            ? `Last: ${new Date(backupStatus.lastBackupAt).toLocaleDateString()}`
+            : 'Not backed up yet'
+        }`;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
@@ -87,8 +108,14 @@ export default function SettingsScreen() {
             { color: colors.muted, marginTop: SPACING.xl, marginBottom: SPACING.sm },
           ]}
         >
-          LIBRARY
+          BACKUP & LIBRARY
         </Text>
+        <CourseSpineRow
+          color={backupStatus?.enabled ? colors.success : colors.muted}
+          title="Google Drive Backup"
+          subtitle={backupSubtitle}
+          onPress={() => router.push('/backup')}
+        />
         <CourseSpineRow
           color={colors.danger}
           title="Recently deleted"
