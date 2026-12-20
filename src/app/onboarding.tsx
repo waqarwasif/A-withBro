@@ -12,12 +12,14 @@ import {
 } from '../features/courses/coursesService';
 import { upsertSlot } from '../features/timetable/timetableService';
 import { AppButton, CourseSpineRow, TextField } from '../ui/components';
+import { useResponsiveLayout } from '../ui/responsive';
 import { useTheme } from '../ui/theme';
 import { COURSE_PALETTE, SPACING, TYPE_SCALE } from '../ui/tokens';
 
 export default function OnboardingScreen() {
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
 
   const [step, setStep] = useState<1 | 2>(1);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -96,9 +98,12 @@ export default function OnboardingScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: SPACING.screenMargin,
+          paddingHorizontal: horizontalPadding,
           paddingTop: SPACING.xl,
           paddingBottom: SPACING.xxl,
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
         }}
       >
         <Text style={[TYPE_SCALE.captionBold, { color: colors.primary }]}>

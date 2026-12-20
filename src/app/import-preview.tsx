@@ -13,6 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Course } from '../domain/types';
 import { fetchCourses } from '../features/courses/coursesService';
 import {
@@ -22,12 +23,15 @@ import {
 } from '../features/import/importService';
 import { fetchActiveSlots } from '../features/timetable/timetableService';
 import { AppButton } from '../ui/components';
+import { useResponsiveLayout } from '../ui/responsive';
 import { useTheme } from '../ui/theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../ui/tokens';
 
 export default function ImportPreviewScreen() {
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [items, setItems] = useState<ImportPreviewItem[]>([]);
@@ -109,12 +113,15 @@ export default function ImportPreviewScreen() {
   const activeDupCount = items.filter((i) => i.status === 'duplicate_active').length;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom']}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: SPACING.screenMargin,
+          paddingHorizontal: horizontalPadding,
           paddingTop: SPACING.lg,
-          paddingBottom: 120,
+          paddingBottom: 120 + insets.bottom,
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
         }}
       >
         <Text style={[TYPE_SCALE.body, { color: colors.muted, marginBottom: SPACING.md }]}>
@@ -239,18 +246,30 @@ export default function ImportPreviewScreen() {
       </ScrollView>
 
       {items.length > 0 ? (
-        <View style={[styles.footerBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
-          <AppButton
-            label={
-              saving
-                ? 'Importing…'
-                : actionableCount > 0
-                  ? `Confirm (${actionableCount})`
-                  : 'Done (nothing to import)'
-            }
-            disabled={saving}
-            onPress={actionableCount > 0 ? handleConfirmImport : () => router.back()}
-          />
+        <View
+          style={[
+            styles.footerBar,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.border,
+              paddingHorizontal: horizontalPadding,
+              paddingBottom: Math.max(SPACING.md, insets.bottom),
+            },
+          ]}
+        >
+          <View style={{ width: '100%', maxWidth: contentMaxWidth, alignSelf: 'center' }}>
+            <AppButton
+              label={
+                saving
+                  ? 'Importing…'
+                  : actionableCount > 0
+                    ? `Confirm (${actionableCount})`
+                    : 'Done (nothing to import)'
+              }
+              disabled={saving}
+              onPress={actionableCount > 0 ? handleConfirmImport : () => router.back()}
+            />
+          </View>
         </View>
       ) : null}
 
@@ -261,7 +280,19 @@ export default function ImportPreviewScreen() {
         onRequestClose={() => setEditingTempKey(null)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+                maxHeight: '88%',
+              },
+            ]}
+          >
             <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
               Choose destination
             </Text>
@@ -293,7 +324,7 @@ export default function ImportPreviewScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 

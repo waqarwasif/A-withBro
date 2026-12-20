@@ -11,12 +11,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { SlotOverlapError, SlotWithCourse } from '../data/repositories/slotsRepo';
 import { Course, Weekday, WEEKDAY_NAMES, WEEKDAY_SHORT } from '../domain/types';
 import { formatMinutes, parseTimeHHMM } from '../domain/utils';
 import { fetchCourses } from '../features/courses/coursesService';
 import { fetchActiveSlots, removeSlot, upsertSlot } from '../features/timetable/timetableService';
 import { AppButton, CourseSpineRow, TextField } from '../ui/components';
+import { useResponsiveLayout } from '../ui/responsive';
 import { useTheme } from '../ui/theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../ui/tokens';
 
@@ -25,6 +27,7 @@ const WEEKDAY_ORDER: Weekday[] = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun display orde
 export default function TimetableScreen() {
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [slots, setSlots] = useState<SlotWithCourse[]>([]);
@@ -119,12 +122,15 @@ export default function TimetableScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom']}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: SPACING.screenMargin,
+          paddingHorizontal: horizontalPadding,
           paddingTop: SPACING.lg,
           paddingBottom: SPACING.xxl,
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
         }}
       >
         <View style={styles.topRow}>
@@ -193,10 +199,23 @@ export default function TimetableScreen() {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
-            <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
-              {editingSlotId ? 'Edit class slot' : 'Add class slot'}
-            </Text>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+                maxHeight: '88%',
+              },
+            ]}
+          >
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
+                {editingSlotId ? 'Edit class slot' : 'Add class slot'}
+              </Text>
 
             <Text style={[TYPE_SCALE.captionBold, { color: colors.muted, marginBottom: SPACING.xs }]}>
               Course
@@ -297,10 +316,11 @@ export default function TimetableScreen() {
               ) : null}
               <AppButton label="Cancel" variant="secondary" onPress={() => setModalVisible(false)} />
             </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 

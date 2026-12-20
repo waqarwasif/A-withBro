@@ -12,6 +12,7 @@ import {
 } from '../../features/library/libraryService';
 import { getPhotosStorageStats, StorageStats } from '../../platform/files';
 import { CourseSpineRow } from '../../ui/components';
+import { useResponsiveLayout } from '../../ui/responsive';
 import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACING, ThemeMode, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
 
@@ -24,6 +25,7 @@ const THEME_OPTIONS: { label: string; value: ThemeMode }[] = [
 export default function SettingsScreen() {
   const db = useSQLiteContext();
   const { colors, mode, setMode } = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
   const [backupStatus, setBackupStatus] = useState<BackupStatus | null>(null);
   const [storageStats, setStorageStats] = useState<StorageStats | null>(null);
   const [allowUnknownDateEdit, setAllowUnknownDateEdit] = useState(false);
@@ -62,9 +64,12 @@ export default function SettingsScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: SPACING.screenMargin,
+          paddingHorizontal: horizontalPadding,
           paddingTop: SPACING.lg,
           paddingBottom: SPACING.xxl,
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
         }}
       >
         <Text style={[TYPE_SCALE.title, { color: colors.text, marginBottom: SPACING.xl }]}>
@@ -186,21 +191,6 @@ export default function SettingsScreen() {
             trackColor={{ true: colors.primary }}
           />
         </View>
-
-        <Text
-          style={[
-            TYPE_SCALE.captionBold,
-            { color: colors.muted, marginTop: SPACING.xl, marginBottom: SPACING.sm },
-          ]}
-        >
-          MILESTONE 1 DIAGNOSTICS
-        </Text>
-        <CourseSpineRow
-          color={colors.accent}
-          title="Import Capture-Time Test"
-          subtitle="Verify EXIF DateTimeOriginal on this phone"
-          onPress={() => router.push('/capture-time-test')}
-        />
       </ScrollView>
     </SafeAreaView>
   );

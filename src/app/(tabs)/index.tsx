@@ -26,12 +26,14 @@ import {
 import { fetchCourseCounts, fetchTodaySlotCounts } from '../../features/library/libraryService';
 import { fetchTodaySlots } from '../../features/timetable/timetableService';
 import { AppButton, CourseSpineRow, TextField } from '../../ui/components';
+import { useResponsiveLayout } from '../../ui/responsive';
 import { useTheme } from '../../ui/theme';
 import { COURSE_PALETTE, RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
 
 export default function CoursesHomeScreen() {
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [archivedCourses, setArchivedCourses] = useState<Course[]>([]);
@@ -193,12 +195,15 @@ export default function CoursesHomeScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['top']}>
       <ScrollView
         contentContainerStyle={{
-          paddingHorizontal: SPACING.screenMargin,
+          paddingHorizontal: horizontalPadding,
           paddingTop: SPACING.lg,
           paddingBottom: SPACING.xxl,
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
         }}
       >
-        <View style={styles.headerRow}>
+        <View style={[styles.headerRow, { flexWrap: 'wrap', gap: SPACING.sm }]}>
           <Text style={[TYPE_SCALE.title, { color: colors.text }]}>A+withbro</Text>
           <View style={[styles.headerActions, { gap: SPACING.xs }]}>
             <Pressable
@@ -337,10 +342,23 @@ export default function CoursesHomeScreen() {
         onRequestClose={() => setModalVisible(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
-            <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
-              {editingCourse ? 'Edit course' : 'New course'}
-            </Text>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+                maxHeight: '88%',
+              },
+            ]}
+          >
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
+                {editingCourse ? 'Edit course' : 'New course'}
+              </Text>
             <TextField
               label="Course name *"
               value={name}
@@ -404,6 +422,7 @@ export default function CoursesHomeScreen() {
                 onPress={() => setModalVisible(false)}
               />
             </View>
+            </ScrollView>
           </View>
         </View>
       </Modal>

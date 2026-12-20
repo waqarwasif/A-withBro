@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { createExpoSqlExecutor } from '../data/db';
 import {
   registerBackupTaskAsync,
@@ -31,12 +32,14 @@ import {
   signOutGoogle,
 } from '../platform/auth';
 import { AppButton } from '../ui/components';
+import { useResponsiveLayout } from '../ui/responsive';
 import { useTheme } from '../ui/theme';
 import { RADIUS, SPACING, TYPE_SCALE } from '../ui/tokens';
 
 export default function BackupScreen() {
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
 
   const [status, setStatus] = useState<BackupStatus | null>(null);
   const [signedInEmail, setSignedInEmail] = useState<string | null>(null);
@@ -168,14 +171,17 @@ export default function BackupScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{
-        paddingHorizontal: SPACING.screenMargin,
-        paddingTop: SPACING.lg,
-        paddingBottom: SPACING.xxl,
-      }}
-    >
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom']}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: horizontalPadding,
+          paddingTop: SPACING.lg,
+          paddingBottom: SPACING.xxl,
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
+        }}
+      >
       <Text style={[TYPE_SCALE.body, { color: colors.muted, marginBottom: SPACING.lg }]}>
         Optional backup to your own Google Drive (A+withbro/ folder only). Signing out keeps all
         local photos on your phone.
@@ -271,7 +277,8 @@ export default function BackupScreen() {
           onPress={handleRestore}
         />
       </View>
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 

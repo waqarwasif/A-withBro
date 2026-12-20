@@ -8,13 +8,13 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Alert,
-  Dimensions,
   FlatList,
   Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -38,19 +38,22 @@ import {
 } from '../../features/library/libraryService';
 import { getPhotoFileUri } from '../../platform/files';
 import { AppButton, TextField } from '../../ui/components';
+import { useResponsiveLayout } from '../../ui/responsive';
 import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
-
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 function ZoomablePhotoPage({
   photo,
   cacheBuster,
   reduceMotion,
+  pageWidth,
+  pageHeight,
 }: {
   photo: Photo;
   cacheBuster: number;
   reduceMotion: boolean;
+  pageWidth: number;
+  pageHeight: number;
 }) {
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -121,7 +124,7 @@ function ZoomablePhotoPage({
   const uri = `${getPhotoFileUri(photo.fileName)}?v=${cacheBuster}`;
 
   return (
-    <View style={{ width: SCREEN_WIDTH, height: SCREEN_HEIGHT - 140, justifyContent: 'center' }}>
+    <View style={{ width: pageWidth, height: pageHeight, justifyContent: 'center' }}>
       <GestureDetector gesture={composed}>
         <Animated.View style={[{ flex: 1 }, animStyle]}>
           <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
@@ -140,6 +143,9 @@ export default function ViewerScreen() {
 
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
+  const pageHeight = Math.max(240, windowHeight - 160);
 
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [courses, setCourses] = useState<Course[]>([]);
@@ -321,19 +327,25 @@ export default function ViewerScreen() {
         pagingEnabled
         initialScrollIndex={currentIndex}
         getItemLayout={(_, index) => ({
-          length: SCREEN_WIDTH,
-          offset: SCREEN_WIDTH * index,
+          length: windowWidth,
+          offset: windowWidth * index,
           index,
         })}
         onMomentumScrollEnd={(e) => {
-          const idx = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH);
+          const idx = Math.round(e.nativeEvent.contentOffset.x / windowWidth);
           if (idx >= 0 && idx < photos.length) {
             setCurrentIndex(idx);
           }
         }}
         showsHorizontalScrollIndicator={false}
         renderItem={({ item }) => (
-          <ZoomablePhotoPage photo={item} cacheBuster={cacheBuster} reduceMotion={reduceMotion} />
+          <ZoomablePhotoPage
+            photo={item}
+            cacheBuster={cacheBuster}
+            reduceMotion={reduceMotion}
+            pageWidth={windowWidth}
+            pageHeight={pageHeight}
+          />
         )}
       />
 
@@ -402,7 +414,18 @@ export default function ViewerScreen() {
         onRequestClose={() => setMoveModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+              },
+            ]}
+          >
             <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
               Move photo to
             </Text>
@@ -441,7 +464,18 @@ export default function ViewerScreen() {
         onRequestClose={() => setDateModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+              },
+            ]}
+          >
             <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
               Set lecture date
             </Text>

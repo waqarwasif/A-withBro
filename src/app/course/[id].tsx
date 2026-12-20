@@ -14,6 +14,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExportFilter } from '../../domain/pdfExport';
 import { Course, Photo } from '../../domain/types';
 import { fetchCourses } from '../../features/courses/coursesService';
@@ -29,6 +30,7 @@ import {
 } from '../../features/library/libraryService';
 import { getPhotoFileUri } from '../../platform/files';
 import { AppButton, TextField } from '../../ui/components';
+import { useResponsiveLayout } from '../../ui/responsive';
 import { useTheme } from '../../ui/theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../../ui/tokens';
 
@@ -43,6 +45,8 @@ export default function CourseScreen() {
 
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding, contentMaxWidth, gridColumns } = useResponsiveLayout();
 
   const [course, setCourse] = useState<Course | null>(null);
   const [allCourses, setAllCourses] = useState<Course[]>([]);
@@ -95,8 +99,8 @@ export default function CourseScreen() {
         title: dateKey,
         count: groupPhotos.length,
       });
-      for (let i = 0; i < groupPhotos.length; i += 2) {
-        const chunk = groupPhotos.slice(i, i + 2);
+      for (let i = 0; i < groupPhotos.length; i += gridColumns) {
+        const chunk = groupPhotos.slice(i, i + gridColumns);
         rows.push({
           type: 'photo-row',
           key: `r-${dateKey}-${chunk[0].id}`,
@@ -105,7 +109,7 @@ export default function CourseScreen() {
       }
     }
     return rows;
-  }, [photos]);
+  }, [photos, gridColumns]);
 
   const toggleSelect = (photoId: string) => {
     setSelectedIds((prev) => {
@@ -180,7 +184,7 @@ export default function CourseScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom']}>
       <Stack.Screen
         options={{
           title,
@@ -242,8 +246,11 @@ export default function CourseScreen() {
           data={listRows}
           keyExtractor={(item) => item.key}
           contentContainerStyle={{
-            paddingHorizontal: SPACING.screenMargin,
-            paddingBottom: selectionMode ? 100 : SPACING.xxl,
+            paddingHorizontal: horizontalPadding,
+            paddingBottom: selectionMode ? 116 + insets.bottom : SPACING.xxl,
+            width: '100%',
+            maxWidth: contentMaxWidth,
+            alignSelf: 'center',
           }}
           renderItem={({ item }) => {
             if (item.type === 'header') {
@@ -303,7 +310,9 @@ export default function CourseScreen() {
                     </Pressable>
                   );
                 })}
-                {item.photos.length === 1 ? <View style={{ flex: 1 }} /> : null}
+                {Array.from({ length: Math.max(0, gridColumns - item.photos.length) }).map((_, emptyIdx) => (
+                  <View key={`empty-${emptyIdx}`} style={{ flex: 1 }} />
+                ))}
               </View>
             );
           }}
@@ -311,11 +320,23 @@ export default function CourseScreen() {
       )}
 
       {selectionMode ? (
-        <View style={[styles.selectionBar, { backgroundColor: colors.surface, borderTopColor: colors.border }]}>
+        <View
+          style={[
+            styles.selectionBar,
+            {
+              backgroundColor: colors.surface,
+              borderTopColor: colors.border,
+              paddingHorizontal: horizontalPadding,
+              paddingBottom: Math.max(SPACING.md, insets.bottom),
+              flexWrap: 'wrap',
+              gap: SPACING.sm,
+            },
+          ]}
+        >
           <Text style={[TYPE_SCALE.bodyBold, { color: colors.text }]}>
             {selectedIds.size} selected
           </Text>
-          <View style={{ flexDirection: 'row', gap: SPACING.xs }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SPACING.xs }}>
             <AppButton
               label="PDF"
               variant="secondary"
@@ -335,7 +356,19 @@ export default function CourseScreen() {
         onRequestClose={() => setMoveModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+                maxHeight: '88%',
+              },
+            ]}
+          >
             <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
               Move {selectedIds.size} photo{selectedIds.size === 1 ? '' : 's'} to
             </Text>
@@ -374,10 +407,23 @@ export default function CourseScreen() {
         onRequestClose={() => setExportModalOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
-            <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
-              Export PDF (oldest first)
-            </Text>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+                maxHeight: '88%',
+              },
+            ]}
+          >
+            <ScrollView showsVerticalScrollIndicator={false}>
+              <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
+                Export PDF (oldest first)
+              </Text>
             <AppButton
               label={`Export all (${photos.length} photos)`}
               onPress={() => runPdfExport({ type: 'all' })}
@@ -436,13 +482,19 @@ export default function CourseScreen() {
               style={{ marginTop: SPACING.md }}
               onPress={() => setExportModalOpen(false)}
             />
+            </ScrollView>
           </View>
         </View>
       </Modal>
 
       <Modal visible={exportProgress !== null} transparent animationType="fade">
         <View style={styles.progressBackdrop}>
-          <View style={[styles.progressCard, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.progressCard,
+              { backgroundColor: colors.surface, maxWidth: 420 },
+            ]}
+          >
             <ActivityIndicator color={colors.primary} size="large" />
             <Text style={[TYPE_SCALE.heading, { color: colors.text, marginTop: SPACING.md }]}>
               Building PDF…
@@ -464,7 +516,7 @@ export default function CourseScreen() {
           </View>
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 

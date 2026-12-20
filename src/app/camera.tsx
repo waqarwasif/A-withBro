@@ -32,12 +32,14 @@ import { moveLibraryPhotos } from '../features/library/libraryService';
 import { fetchActiveSlots } from '../features/timetable/timetableService';
 import { getPhotoFileUri } from '../platform/files';
 import { AppButton } from '../ui/components';
+import { useResponsiveLayout } from '../ui/responsive';
 import { useTheme } from '../ui/theme';
 import { RADIUS, SPACING, TOUCH_TARGET_MIN, TYPE_SCALE } from '../ui/tokens';
 
 export default function CameraScreen() {
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
   const cameraRef = useRef<CameraView>(null);
   const [permission, requestPermission] = useCameraPermissions();
 
@@ -268,7 +270,19 @@ export default function CameraScreen() {
         onRequestClose={() => setCoursePickerOpen(false)}
       >
         <View style={styles.modalBackdrop}>
-          <View style={[styles.modalSheet, { backgroundColor: colors.surface }]}>
+          <View
+            style={[
+              styles.modalSheet,
+              {
+                backgroundColor: colors.surface,
+                paddingHorizontal: horizontalPadding,
+                maxWidth: contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+                maxHeight: '88%',
+              },
+            ]}
+          >
             <Text style={[TYPE_SCALE.heading, { color: colors.text, marginBottom: SPACING.md }]}>
               File photo under
             </Text>

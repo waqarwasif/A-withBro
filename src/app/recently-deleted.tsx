@@ -3,6 +3,7 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import React, { useCallback, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { RECENTLY_DELETED_DAYS } from '../data/repositories/photosRepo';
 import { Photo } from '../domain/types';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../features/library/libraryService';
 import { getPhotoFileUri } from '../platform/files';
 import { AppButton } from '../ui/components';
+import { useResponsiveLayout } from '../ui/responsive';
 import { useTheme } from '../ui/theme';
 import { RADIUS, SPACING, TYPE_SCALE } from '../ui/tokens';
 
@@ -24,6 +26,7 @@ function daysRemaining(deletedAt: number | null): number {
 export default function RecentlyDeletedScreen() {
   const db = useSQLiteContext();
   const { colors } = useTheme();
+  const { horizontalPadding, contentMaxWidth } = useResponsiveLayout();
   const [photos, setPhotos] = useState<Photo[]>([]);
 
   const loadData = useCallback(async () => {
@@ -56,14 +59,17 @@ export default function RecentlyDeletedScreen() {
   };
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: colors.background }}
-      contentContainerStyle={{
-        paddingHorizontal: SPACING.screenMargin,
-        paddingTop: SPACING.lg,
-        paddingBottom: SPACING.xxl,
-      }}
-    >
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }} edges={['bottom']}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingHorizontal: horizontalPadding,
+          paddingTop: SPACING.lg,
+          paddingBottom: SPACING.xxl,
+          width: '100%',
+          maxWidth: contentMaxWidth,
+          alignSelf: 'center',
+        }}
+      >
       <Text style={[TYPE_SCALE.body, { color: colors.muted, marginBottom: SPACING.lg }]}>
         Photos here are automatically purged 30 days after deletion when the app starts.
       </Text>
@@ -108,7 +114,8 @@ export default function RecentlyDeletedScreen() {
           </View>
         ))
       )}
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
